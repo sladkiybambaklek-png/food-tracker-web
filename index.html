@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Моя статистика</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            color: #ffffff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .header .date {
+            color: #b8b8d1;
+            font-size: 16px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #ffffff;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+            margin-bottom: 20px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #6c5ce7;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #b8b8d1;
+            text-transform: uppercase;
+        }
+
+        .progress-bar {
+            margin-bottom: 20px;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .progress-track {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .progress-protein { background: linear-gradient(90deg, #00d2ff, #3a47d5); }
+        .progress-fat { background: linear-gradient(90deg, #f093fb, #f5576c); }
+        .progress-carbs { background: linear-gradient(90deg, #4facfe, #00f2fe); }
+
+        .food-list {
+            margin-top: 20px;
+        }
+
+        .food-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .food-info h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .food-details {
+            font-size: 13px;
+            color: #b8b8d1;
+        }
+
+        .food-calories {
+            font-size: 20px;
+            font-weight: 700;
+            color: #6c5ce7;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #b8b8d1;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .loader {
+            text-align: center;
+            padding: 40px;
+            color: #b8b8d1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Моя статистика</h1>
+            <div class="date" id="currentDate"></div>
+        </div>
+
+        <div id="loader" class="loader">
+            <div>Загрузка данных...</div>
+        </div>
+
+        <div id="content" style="display: none;">
+            <div class="card">
+                <div class="card-title">Калории</div>
+                <div class="chart-container">
+                    <canvas id="caloriesChart"></canvas>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="consumedCals">0</div>
+                        <div class="stat-label">Съедено</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="remainingCals">0</div>
+                        <div class="stat-label">Осталось</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Макронутриенты</div>
+
+                <div class="progress-bar">
+                    <div class="progress-label">
+                        <span>Белки</span>
+                        <span id="proteinText">0 / 0 г</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill progress-protein" id="proteinBar"></div>
+                    </div>
+                </div>
+
+                <div class="progress-bar">
+                    <div class="progress-label">
+                        <span>Жиры</span>
+                        <span id="fatText">0 / 0 г</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill progress-fat" id="fatBar"></div>
+                    </div>
+                </div>
+
+                <div class="progress-bar">
+                    <div class="progress-label">
+                        <span>Углеводы</span>
+                        <span id="carbsText">0 / 0 г</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill progress-carbs" id="carbsBar"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Съедено сегодня</div>
+                <div class="food-list" id="foodList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram Web App
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        // Установка текущей даты
+        const dateOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+        document.getElementById('currentDate').textContent =
+            new Date().toLocaleDateString('ru-RU', dateOptions);
+
+        // Функция загрузки данных
+        async function loadData() {
+            try {
+                // Пытаемся получить данные из URL (параметр ?data=...)
+                // Это данные, которые бот закодировал и передал нам
+                const urlParams = new URLSearchParams(window.location.search);
+                const encodedData = urlParams.get('data');
+
+                if (encodedData) {
+                    // Декодируем Base64
+                    // decodeURIComponent(escape(...)) нужен для корректного отображения русских букв
+                    const jsonStr = decodeURIComponent(escape(window.atob(encodedData)));
+                    const realData = JSON.parse(jsonStr);
+
+                    console.log("Данные получены успешно:", realData);
+                    displayData(realData);
+                } else {
+                    // Если данных нет, показываем ошибку или пустую статистику
+                    console.warn("Параметр data не найден в URL");
+                    showError('Нет данных. Зайдите через бота.');
+
+                    // Для теста можно раскомментировать эту строку, чтобы видеть моковые данные:
+                    // displayData(generateMockData());
+                }
+
+            } catch (error) {
+                console.error('Ошибка обработки данных:', error);
+                showError('Ошибка чтения данных: ' + error.message);
+            }
+        }
+
+        // Отображение данных на странице
+        function displayData(data) {
+            const { user, totals, foods } = data;
+
+            // Обновление статистики калорий
+            document.getElementById('consumedCals').textContent = totals.calories;
+            const remaining = Math.max(0, user.target_calories - totals.calories);
+            document.getElementById('remainingCals').textContent = remaining;
+
+            // Создание круговой диаграммы
+            createCaloriesChart(totals.calories, user.target_calories);
+
+            // Обновление прогресс-баров
+            updateMacroProgress('protein', totals.protein, user.target_protein);
+            updateMacroProgress('fat', totals.fat, user.target_fat);
+            updateMacroProgress('carbs', totals.carbs, user.target_carbs);
+
+            // Отображение списка еды
+            displayFoodList(foods);
+
+            // Показываем контент, скрываем лоадер
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+        }
+
+        // Создание круговой диаграммы калорий (Chart.js)
+        function createCaloriesChart(consumed, target) {
+            const remaining = Math.max(0, target - consumed);
+            const ctx = document.getElementById('caloriesChart').getContext('2d');
+
+            // Если график уже был, уничтожаем (для перерисовки), но здесь страница загружается 1 раз
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Съедено', 'Осталось'],
+                    datasets: [{
+                        data: [consumed, remaining],
+                        backgroundColor: ['#6c5ce7', 'rgba(255, 255, 255, 0.1)'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            padding: 12,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.parsed + ' ккал';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Обновление прогресс-бара макронутриента
+        function updateMacroProgress(type, current, target) {
+            const percentage = Math.min((current / target) * 100, 100);
+            document.getElementById(`${type}Bar`).style.width = percentage + '%';
+            document.getElementById(`${type}Text`).textContent =
+                `${Math.round(current)} / ${target} г`;
+        }
+
+        // Отображение списка еды
+        function displayFoodList(foods) {
+            const foodList = document.getElementById('foodList');
+
+            if (!foods || foods.length === 0) {
+                foodList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🍽</div>
+                        <div>Вы еще ничего не добавили сегодня</div>
+                    </div>
+                `;
+                return;
+            }
+
+            foodList.innerHTML = foods.map(food => `
+                <div class="food-item">
+                    <div class="food-info">
+                        <h3>${food.food_name}</h3>
+                        <div class="food-details">
+                            ${food.weight_grams}г •
+                            Б: ${Math.round(food.protein)}г •
+                            Ж: ${Math.round(food.fat)}г •
+                            У: ${Math.round(food.carbs)}г
+                        </div>
+                    </div>
+                    <div class="food-calories">${food.calories}</div>
+                </div>
+            `).join('');
+        }
+
+        // Показать ошибку
+        function showError(message) {
+            document.getElementById('loader').innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">⚠️</div>
+                    <div>${message}</div>
+                </div>
+            `;
+        }
+
+        // Моковые данные (только для отладки, если нужно)
+        function generateMockData() {
+            return {
+                user: { target_calories: 2000, target_protein: 150, target_fat: 60, target_carbs: 200 },
+                totals: { calories: 1200, protein: 90, fat: 40, carbs: 100 },
+                foods: [
+                    { food_name: 'Тестовое блюдо', weight_grams: 200, calories: 500, protein: 30, fat: 20, carbs: 50 }
+                ]
+            };
+        }
+
+        // Запуск
+        loadData();
+    </script>
+</body>
+</html>
